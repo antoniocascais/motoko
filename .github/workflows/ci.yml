@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      # make test/lint run inside pinned Docker images (golang:1.23-alpine,
-      # golangci-lint:v2.1.6), so the runner needs no Go toolchain and CI
+      # make test/lint/scan run inside Docker images pinned in
+      # build/pins/Dockerfile, so the runner needs no Go toolchain and CI
       # matches local exactly.
       - run: make test
 
@@ -28,3 +28,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - run: make lint
+
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - id: today
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      # Restore on every run so registry rate limits don't make the job flaky;
+      # a daily key plus the prefix fallback means at most a day-old DB.
+      - id: trivy-db
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .cache/trivy
+          key: trivy-db-${{ steps.today.outputs.date }}
+          restore-keys: trivy-db-
+      - run: make scan
+      # Saved only from trusted refs, never from PRs.
+      - if: github.event_name == 'push' && steps.trivy-db.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .cache/trivy
+          key: trivy-db-${{ steps.today.outputs.date }}

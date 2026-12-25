@@ -196,6 +196,10 @@ cloud-init owns all per-instance config: managed settings, the plugin enablement
 
 ### Bumping the pins
 
+**Go, golangci-lint, Trivy, test-apt Debian:** pinned by tag and digest in `build/pins/Dockerfile` (never built); Dependabot's docker entry bumps them, and the Makefile and release workflow read the same file. `go.mod` carries `go 1.27.0` with no `toolchain` line, and `GOTOOLCHAIN=local` stops any command from fetching a different toolchain; raise the `go` directive only when a dependency needs it. The Trivy vulnerability DB is not pinned, so a newly published CVE can fail `make scan` on an unrelated PR: fix it, or accept it in `.trivyignore` with a reason and an expiry (never lower the severity). A scheduled workflow runs `make scan` weekly on main. The same target scans every tracked file for secrets, including tests and docs; `trivy-secret.yaml` holds the rules and the allowed fake fixtures.
+
+**goreleaser:** pinned (`version:`) in `.github/workflows/release.yml`. Dependabot can't bump action inputs, so check for a new v2 release by hand (mind the 7-day cooldown) and update it.
+
 **bun:** pick a release, verify its `SHASUMS256.txt.asc` signature against the Bun release key (fingerprint `F3DC C08A 8572 C074 9B3E  1888 8EAB 4D40 A7B2 2B59`, use an isolated `GNUPGHOME`), then copy the `bun-linux-x64-baseline.zip` line's sha256 and the version into `pinnedBun`.
 
 **Telegram plugin:** the marketplace commit cannot be pinned through the CLI, so the build pins the plugin directory content instead. The bake fails (golden untouched) unless the installed plugin directory, outside `node_modules`, matches `pkg/vm/seed/telegram-plugin.sha256` exactly. After reviewing an upstream plugin change, regenerate the manifest and set `telegramPluginVersion`:
