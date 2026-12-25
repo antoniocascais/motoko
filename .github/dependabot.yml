@@ -10,6 +10,10 @@ updates:
       day: friday
       time: "13:00"
       timezone: Europe/Berlin
+    # Routine bumps wait a week so a bad release can be yanked first;
+    # security updates bypass cooldown.
+    cooldown:
+      default-days: 7
     # One PR per week for all action bumps instead of one per action.
     groups:
       actions:
@@ -22,8 +26,23 @@ updates:
       day: friday
       time: "13:00"
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+
+  # Image pins live in build/pins/Dockerfile (never built) so Dependabot sees them.
+  - package-ecosystem: docker
+    directory: /build/pins
+    schedule:
+      interval: weekly
+      day: friday
+      time: "13:00"
+      timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+    groups:
+      images:
+        patterns: ["*"]
     ignore:
-      # x/crypto v0.42.0+ raises its go directive to >= 1.24; the build pins
-      # Go 1.23 (Makefile golang:1.23-alpine). Drop this once the toolchain bumps.
-      - dependency-name: "golang.org/x/crypto"
-        versions: [">= 0.42.0"]
+      # The apt test must match the golden image's Debian (bookworm).
+      - dependency-name: "debian"
+        versions: [">= 13"]

@@ -16,13 +16,34 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+      # The Go version comes from the pin file `make scan` uses, so the shipped
+      # binary is built with the toolchain that was scanned.
+      - name: Read pinned Go version
+        id: gover
+        run: |
+          v=$(awk 'tolower($1)=="from" && tolower($3)=="as" && $4=="go" {split($2,a,":"); split(a[2],b,"-"); print b[1]}' build/pins/Dockerfile)
+          [[ "$v" =~ ^1\.[0-9]+\.[0-9]+$ ]] || { echo "could not parse Go version from build/pins/Dockerfile: '$v'" >&2; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
         with:
-          go-version: "1.23"
+          go-version: ${{ steps.gover.outputs.version }}
+
+      # GOTOOLCHAIN=local stops go from silently fetching another toolchain.
+      - name: Verify toolchain matches the pin
+        env:
+          GOTOOLCHAIN: local
+          WANT: ${{ steps.gover.outputs.version }}
+        run: |
+          got=$(go env GOVERSION)
+          [ "$got" = "go$WANT" ] || { echo "toolchain $got != pinned go$WANT" >&2; exit 1; }
 
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de  # v7.3.0
         with:
-          version: "~> v2"
+          # Pinned: action inputs are invisible to Dependabot, so bump by hand
+          # (see README "Bumping the pins").
+          version: v2.18.3
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GOTOOLCHAIN: local
